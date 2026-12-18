@@ -1,0 +1,105 @@
+# Builds the commit of Th3Gu1t/glow named in GLOW_REF for every platform glow
+# supports, and publishes the binaries as a release of this repository. Runs
+# at every push to main; a commit already released is not built again.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GLOW_REPO: https://github.com/Th3Gu1t/glow.git
+  # The platforms of glow's own releases (charmbracelet/meta's goreleaser
+  # configuration for glow), those Go supports.
+  PLATFORMS: >-
+    linux/amd64 linux/arm64 linux/386 linux/arm/v7
+    darwin/amd64 darwin/arm64
+    windows/amd64 windows/arm64 windows/386
+    freebsd/amd64 freebsd/arm64 freebsd/386 freebsd/arm/v7
+    openbsd/amd64 openbsd/arm64 openbsd/386 openbsd/arm/v7
+    netbsd/amd64 netbsd/arm64 netbsd/386 netbsd/arm/v7
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the commit to build
+        id: ref
+        run: |
+          ref=$(grep -v '^[[:space:]]*#' GLOW_REF | tr -d '[:space:]')
+          if ! [[ $ref =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error file=GLOW_REF::GLOW_REF must hold a full commit id, not '$ref'."
+            exit 1
+          fi
+          git clone --quiet --filter=blob:none --no-checkout "$GLOW_REPO" glow
+          # The version is named after the glow release the commit builds
+          # on, whose tags are those of glow's own repository.
+          git -C glow fetch --quiet --tags https://github.com/charmbracelet/glow.git
+          base=$(git -C glow describe --tags --abbrev=0 "$ref" 2>/dev/null || echo v0.0.0)
+          version="${base}-asciidoc.${ref:0:12}"
+          {
+            echo "ref=$ref"
+            echo "version=$version"
+            echo "date=$(git -C glow log -1 --format=%cs "$ref")"
+          } >>"$GITHUB_OUTPUT"
+          rm -rf glow
+
+      - name: Check whether the commit is released
+        id: released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.ref.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${{ steps.ref.outputs.version }} already exists: nothing to do."
+            echo "done=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.released.outputs.done != 'true'
+
+      - name: Build
+        if: steps.released.outputs.done != 'true'
+        run: |
+          docker buildx build \
+            --platform "$(echo "$PLATFORMS" | xargs | tr ' ' ',')" \
+            --build-arg GLOW_REPO="$GLOW_REPO" \
+            --build-arg GLOW_REF="${{ steps.ref.outputs.ref }}" \
+            --build-arg GLOW_VERSION="${{ steps.ref.outputs.version }}" \
+            --cache-from type=gha --cache-to type=gha,mode=max \
+            --output type=local,dest=dist \
+            .
+
+      - name: Package
+        if: steps.released.outputs.done != 'true'
+        run: scripts/package.sh dist release
+
+      - name: Release
+        if: steps.released.outputs.done != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ref.outputs.version }}
+          REF: ${{ steps.ref.outputs.ref }}
+          DATE: ${{ steps.ref.outputs.date }}
+        run: |
+          cat >notes.md <<NOTES
+          Glow with AsciiDoc support, built from [\`${REF:0:12}\`](${GLOW_REPO%.git}/commit/$REF) of Th3Gu1t/glow ($DATE).
+
+          Not an official release of Glow: it is built from a fork, with the unreleased changes of glamour and lipgloss it requires.
+
+          Each archive holds the binary, its shell completions, its man page, the README and the license. Check them with \`checksums.txt\` (SHA-256).
+          NOTES
+          gh release create "$VERSION" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Glow $VERSION" \
+            --notes-file notes.md
