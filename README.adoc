@@ -1,37 +1,36 @@
 = glow-asciidoc-build
 
-Publie, en releases de ce dépôt, des binaires de https://github.com/charmbracelet/glow[Glow]
-avec la prise en charge de l'AsciiDoc, construits depuis le fork
-https://github.com/Th3Gu1t/glow[Th3Gu1t/glow] (branche `feat/asciidoc`).
+Releases of https://github.com/charmbracelet/glow[Glow] with AsciiDoc support,
+built from the fork https://github.com/Th3Gu1t/glow[Th3Gu1t/glow] (branch
+`feat/asciidoc`).
 
-Ce ne sont pas des versions officielles de Glow : la prise en charge de
-l'AsciiDoc attend la relecture de Charm, et repose sur des changements de
-glamour et de lipgloss pas encore publiés.
+These are not official releases of Glow: AsciiDoc support awaits Charm's
+review, and relies on changes to glamour and lipgloss that are not released
+yet.
 
-== Publier une version
+== Publishing a release
 
-. Mettre dans `GLOW_REF` l'identifiant complet du commit de Th3Gu1t/glow à
-  construire.
-. Pousser sur `main`.
+. Put in `GLOW_REF` the full id of the Th3Gu1t/glow commit to build.
+. Push to `main`.
 
-Le workflow `release` lit `GLOW_REF`, construit Glow pour toutes les
-plateformes, puis crée la release `<version de Glow>-asciidoc.<commit>`, par
-exemple `v3.1.0-asciidoc.5801fba56832`. Un commit déjà publié n'est pas
-reconstruit : pousser autre chose sur `main` ne crée rien. Le workflow peut
-aussi être lancé à la main (_Run workflow_).
+The `release` workflow reads `GLOW_REF`, builds Glow for every platform, then
+creates the release `<Glow version>-asciidoc.<commit>`, for instance
+`v3.1.0-asciidoc.5801fba56832`. A commit already released is not built again:
+pushing anything else to `main` creates nothing. The workflow can also be run
+by hand (_Run workflow_).
 
-== Télécharger
+== Downloading
 
-Les archives gardent le même nom d'une release à l'autre : la dernière se
-télécharge toujours à la même adresse, par exemple pour Linux sur x86-64 :
+The archives keep the same names from one release to the next, so the latest
+one is always at the same address, for instance for Linux on x86-64:
 
 ----
 https://github.com/Th3Gu1t/glow-asciidoc-build/releases/latest/download/glow_Linux_x86_64.tar.gz
 ----
 
-Chaque archive contient le binaire `glow` (`glow.exe` sous Windows), les
-complétions pour bash, zsh et fish, la page de manuel, le README et la licence
-de Glow. `checksums.txt` donne leur empreinte SHA-256.
+Each archive holds the `glow` binary (`glow.exe` on Windows), its bash, zsh
+and fish completions, its man page, and Glow's README and license.
+`checksums.txt` gives their SHA-256 checksums.
 
 [source,sh]
 ----
@@ -42,13 +41,13 @@ tar -xzf glow_Linux_x86_64.tar.gz
 sudo install -m 0755 glow_Linux_x86_64/glow /usr/local/bin/glow
 ----
 
-== Plateformes
+== Platforms
 
-Celles des releases de Glow :
+Those of Glow's releases:
 
 [cols="1,4"]
 |===
-|Système |Architectures (nom dans l'archive)
+|System |Architectures (as named in the archives)
 
 |Linux |`x86_64`, `arm64`, `i386`, `armv7`
 |macOS (`Darwin`) |`x86_64`, `arm64`
@@ -56,10 +55,10 @@ Celles des releases de Glow :
 |FreeBSD, OpenBSD, NetBSD |`x86_64`, `arm64`, `i386`, `armv7`
 |===
 
-== Construire sans GitHub
+== Building without GitHub
 
-Le `Dockerfile` ne demande que Docker avec BuildKit. Il récupère lui-même les
-sources et compile en croisé, sans émulation :
+The `Dockerfile` only needs Docker with BuildKit. It fetches the sources
+itself, and cross-compiles without emulation:
 
 [source,sh]
 ----
@@ -71,5 +70,5 @@ docker buildx build \
 scripts/package.sh dist release
 ----
 
-`dist/` reçoit un dossier par plateforme, et `release/` les archives et
+`dist/` gets a directory per platform, and `release/` the archives and
 `checksums.txt`.
