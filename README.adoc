@@ -1,0 +1,75 @@
+= glow-asciidoc-build
+
+Publie, en releases de ce dépôt, des binaires de https://github.com/charmbracelet/glow[Glow]
+avec la prise en charge de l'AsciiDoc, construits depuis le fork
+https://github.com/Th3Gu1t/glow[Th3Gu1t/glow] (branche `feat/asciidoc`).
+
+Ce ne sont pas des versions officielles de Glow : la prise en charge de
+l'AsciiDoc attend la relecture de Charm, et repose sur des changements de
+glamour et de lipgloss pas encore publiés.
+
+== Publier une version
+
+. Mettre dans `GLOW_REF` l'identifiant complet du commit de Th3Gu1t/glow à
+  construire.
+. Pousser sur `main`.
+
+Le workflow `release` lit `GLOW_REF`, construit Glow pour toutes les
+plateformes, puis crée la release `<version de Glow>-asciidoc.<commit>`, par
+exemple `v3.1.0-asciidoc.5801fba56832`. Un commit déjà publié n'est pas
+reconstruit : pousser autre chose sur `main` ne crée rien. Le workflow peut
+aussi être lancé à la main (_Run workflow_).
+
+== Télécharger
+
+Les archives gardent le même nom d'une release à l'autre : la dernière se
+télécharge toujours à la même adresse, par exemple pour Linux sur x86-64 :
+
+----
+https://github.com/Th3Gu1t/glow-asciidoc-build/releases/latest/download/glow_Linux_x86_64.tar.gz
+----
+
+Chaque archive contient le binaire `glow` (`glow.exe` sous Windows), les
+complétions pour bash, zsh et fish, la page de manuel, le README et la licence
+de Glow. `checksums.txt` donne leur empreinte SHA-256.
+
+[source,sh]
+----
+curl -fsSLO https://github.com/Th3Gu1t/glow-asciidoc-build/releases/latest/download/glow_Linux_x86_64.tar.gz
+curl -fsSLO https://github.com/Th3Gu1t/glow-asciidoc-build/releases/latest/download/checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+tar -xzf glow_Linux_x86_64.tar.gz
+sudo install -m 0755 glow_Linux_x86_64/glow /usr/local/bin/glow
+----
+
+== Plateformes
+
+Celles des releases de Glow :
+
+[cols="1,4"]
+|===
+|Système |Architectures (nom dans l'archive)
+
+|Linux |`x86_64`, `arm64`, `i386`, `armv7`
+|macOS (`Darwin`) |`x86_64`, `arm64`
+|Windows |`x86_64`, `arm64`, `i386`
+|FreeBSD, OpenBSD, NetBSD |`x86_64`, `arm64`, `i386`, `armv7`
+|===
+
+== Construire sans GitHub
+
+Le `Dockerfile` ne demande que Docker avec BuildKit. Il récupère lui-même les
+sources et compile en croisé, sans émulation :
+
+[source,sh]
+----
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  --build-arg GLOW_REF=$(grep -v '^#' GLOW_REF) \
+  --build-arg GLOW_VERSION=dev \
+  --output type=local,dest=dist .
+scripts/package.sh dist release
+----
+
+`dist/` reçoit un dossier par plateforme, et `release/` les archives et
+`checksums.txt`.
